@@ -1,0 +1,7 @@
+{
+  "name": "software-factory",
+  "version": "0.1.0",
+  "description": "Software Factory: takes over /workflows with a run tree, timeline, phases, agents, conditionals and runIf, keybindings and click-to-select",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

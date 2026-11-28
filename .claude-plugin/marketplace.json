@@ -1,0 +1,11 @@
+{
+  "name": "code-tools",
+  "owner": { "name": "jordan-carson" },
+  "plugins": [
+    {
+      "name": "software-factory",
+      "source": "./plugins/software-factory",
+      "description": "Software Factory: takes over /workflows with a run tree, timeline, phases, agents, conditionals and runIf"
+    }
+  ]
+}
