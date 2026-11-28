@@ -44,14 +44,14 @@ const PANE = {
   props: {
     title: 'Software Factory',
     isFocused: true,
-    bodyColumns: 120,
+    bodyColumns: 160,
     placement: 'dock',
-    scroll: { offset: 0, bodyRows: 40 },
+    scroll: { offset: 0, bodyRows: 46 },
     view: {},
   },
 } as const
 
-test('the demo run draws its tree, timeline and keys on every surface', async ($, on) => {
+test('the demo run draws its tree, transcript, tabs, attempts and timeline', async ($, on) => {
   on('command.register', () => ({ value: { command: 'factory' } }))
   on('clock.every', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -60,26 +60,38 @@ test('the demo run draws its tree, timeline and keys on every surface', async ($
   await $.command.run({ command: 'factory', args: 'demo' } as never)
 
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    await $.command.run({ command: 'factory', args: 'demo' } as never)
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Text', text: /sync-harness-docs/ }))).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /RUN TREE/ }))).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /runIf/ }))).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /RUN TREE/ }), 'check 1 ' + surface).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /stages settled/ }), 'check 2 ' + surface).toBeDefined()
+    // The demo opens on validate-docs: its transcript shows.
+    expect(await ui.find({ type: 'Text', text: /svelte-check found 0 errors/ }), 'check 3 ' + surface).toBeDefined()
+    // Tools tab keeps tool rows only.
+    await ui.press({ key: 'tab-messages' })
+    expect(await ui.find({ type: 'Text', text: /svelte-check found/ })).toBeUndefined()
+    await ui.press({ key: 'tab-full' })
+    // Walk up to the retried audit agent and step back to its first attempt.
+    for (let i = 0; i < 20; i++) await ui.press({ key: 'k-up' })
+    for (let i = 0; i < 5; i++) await ui.press({ key: 'k-down' })
+    expect(await ui.find({ type: 'Text', text: /attempt 2\/2/ }), 'check 4 ' + surface).toBeDefined()
+    await ui.press({ key: 'att-prev' })
+    expect(await ui.find({ type: 'Text', text: /attempt 1\/2/ }), 'check 5 ' + surface).toBeDefined()
+    await ui.press({ key: 'k-why' })
+    expect(await ui.find({ type: 'Text', text: /stalled/ }), 'check 6 ' + surface).toBeDefined()
+    await ui.press({ key: 'k-why' })
     await ui.press({ key: 'k-mode' })
     expect((await ui.find({ type: 'Text', text: /Bottleneck/ }))?.text).toMatch(/Audit/)
     await ui.press({ key: 'k-mode' })
-    await ui.press({ key: 'phase-1' })
-    expect((await ui.find({ type: 'Text', text: /audit-workflows/ }))).toBeDefined()
     await ui.unmount()
   }
 })
 
-test('a Workflow call and its agents fill the run live', async ($, on) => {
+test('a Workflow call, its agents and their transcript rows fill the run live', async ($, on) => {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('tool.call', () => ({
     result: { status: 'async_launched', taskId: 'task-1', runId: 'wf_abc', workflowName: 'ship-feature' },
   }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'agent-1' }))
-  on('agent.report', () => ({ consumed: 'kept' }))
 
   await $.tool.call({ tool: 'Workflow', script: SCRIPT })
   await $.agent.spawn({
@@ -87,10 +99,16 @@ test('a Workflow call and its agents fill the run live', async ($, on) => {
     background: true, fork: false, tool_use_id: '', provider: { plugin: 'engine', tier: 'core' },
     workflow: { runId: 'wf_abc', agentIndex: 1 },
   } as never)
+  await $.session.append({
+    agentId: 'agent-1',
+    message: { type: 'assistant', role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'npm test' } }] },
+  } as never)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /ship-feature/ }))).toBeDefined()
-  expect((await ui.find({ type: 'Text', text: /1 agent running/ }))).toBeDefined()
-  expect((await ui.find({ type: 'Text', text: /planner/ }))).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /ship-feature/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /1 agent running/ })).toBeDefined()
+  await ui.press({ key: 'k-down' })
+  expect(await ui.find({ type: 'Text', text: /planner/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /npm test/ })).toBeDefined()
   await ui.unmount()
 })

@@ -193,6 +193,11 @@ export function readStructure(script: string, meta: Meta): Phase[] {
       const runIf = optString(args, 'runIf')
       if (runIf) slot.runIf = runIf
       ensure().slots.push(slot)
+    } else if (word === 'workflow') {
+      const args = body.slice(open + 1, closeOf(body, open))
+      const name = firstString(args) ?? optString(args, 'name') ?? `child-${(ensure().children ?? []).length + 1}`
+      const p = ensure()
+      p.children = [...(p.children ?? []), name]
     } else if (word === 'parallel') {
       ensure().isParallel = true
     } else if (m[0].startsWith('if')) {
